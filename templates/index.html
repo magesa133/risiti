@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Risiti — new sale{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>New sale</h1>
+  <p class="lead">Create a charge. Share the QR with your customer. When they pay,
+    you both get a receipt that anyone can verify — forever.</p>
+
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+
+  <form method="post" action="{{ url_for('create_charge') }}">
+    <label for="vendor_name">Vendor / business name</label>
+    <input type="text" id="vendor_name" name="vendor_name" placeholder="Mama Asha Lishe" autofocus>
+
+    <label for="vendor_address">
+      Vendor wallet address (Avalanche){% if mode == 'live' %} <span style="color:var(--accent)">· required</span>{% else %} <span class="muted">· optional in demo</span>{% endif %}
+    </label>
+    <input type="text" id="vendor_address" name="vendor_address" placeholder="0x… your USDC payout address">
+
+    <label for="item">What was sold</label>
+    <input type="text" id="item" name="item" placeholder="Wali maharage + juice">
+
+    <label for="amount_tzs">Amount (TZS)</label>
+    <input type="number" id="amount_tzs" name="amount_tzs" min="1" step="1" placeholder="3500">
+
+    <button class="btn" type="submit">Create charge &rarr;</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>How it works</h2>
+  <div class="row"><span class="k">1 · Vendor</span><span class="v">creates a charge & shows the QR</span></div>
+  <div class="row"><span class="k">2 · Customer</span><span class="v">pays {{ 'real USDC from their wallet' if mode == 'live' else 'via the x402 flow' }}</span></div>
+  <div class="row"><span class="k">3 · Server</span><span class="v">{{ 'verifies the transfer on-chain' if mode == 'live' else 'settles the x402 payment' }}</span></div>
+  <div class="row"><span class="k">4 · Both sides</span><span class="v">get a receipt anchored on Avalanche</span></div>
+  <div class="row"><span class="k">5 · Anyone</span><span class="v">can verify it later — tamper-proof</span></div>
+</div>
+{% endblock %}

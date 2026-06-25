@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Risiti{% endblock %}</title>
+  <style>
+    :root{
+      --bg:#0d1117; --panel:#161b22; --panel2:#1c2230; --line:#2a3140;
+      --text:#e6edf3; --muted:#9aa7b4; --accent:#e84142; /* Avalanche red */
+      --good:#3fb950; --bad:#f85149; --gold:#e3b341;
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; background:radial-gradient(1200px 600px at 50% -10%,#1a2233,#0d1117 60%);
+      color:var(--text); font:15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      min-height:100vh;
+    }
+    a{color:#58a6ff; text-decoration:none}
+    a:hover{text-decoration:underline}
+    .wrap{max-width:720px; margin:0 auto; padding:24px 18px 64px}
+    header.top{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:28px}
+    .brand{display:flex; align-items:center; gap:10px; font-weight:800; font-size:20px; letter-spacing:.3px}
+    .brand .dot{width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 0 16px var(--accent)}
+    .brand small{font-weight:500;color:var(--muted);font-size:12px;display:block;letter-spacing:0}
+    nav a{color:var(--muted); margin-left:16px; font-size:14px}
+    nav a:hover{color:var(--text)}
+    .mode{font-size:11px;text-transform:uppercase;letter-spacing:.8px;padding:3px 9px;border-radius:999px;border:1px solid var(--line)}
+    .mode.demo{color:var(--gold);border-color:#5a4a1a;background:#211c0d}
+    .mode.live{color:var(--good);border-color:#1d4427;background:#0f2415}
+    .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:24px; margin-bottom:18px}
+    .card h1{margin:0 0 6px;font-size:22px}
+    .card h2{margin:0 0 14px;font-size:17px}
+    .lead{color:var(--muted); margin:0 0 18px}
+    label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+    input[type=text],input[type=number]{
+      width:100%; padding:12px 14px; background:var(--panel2); border:1px solid var(--line);
+      border-radius:10px; color:var(--text); font-size:15px
+    }
+    input:focus{outline:none;border-color:var(--accent)}
+    .btn{
+      display:inline-block; width:100%; text-align:center; cursor:pointer; border:none;
+      background:var(--accent); color:#fff; font-weight:700; font-size:16px;
+      padding:14px 18px; border-radius:12px; margin-top:20px; transition:filter .15s
+    }
+    .btn:hover{filter:brightness(1.08)}
+    .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+    .btn:disabled{opacity:.6;cursor:wait}
+    .err{background:#2d1416;border:1px solid #5a2226;color:#ffb4b4;padding:12px 14px;border-radius:10px;margin-bottom:8px;font-size:14px}
+    .row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line)}
+    .row:last-child{border-bottom:none}
+    .row .k{color:var(--muted)}
+    .row .v{text-align:right;font-weight:600;word-break:break-word}
+    .big{font-size:34px;font-weight:800;letter-spacing:.5px}
+    .sub{color:var(--muted);font-size:14px}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all;color:#c9d3df}
+    .qr{background:#fff;border-radius:14px;padding:14px;width:fit-content;margin:6px auto 4px}
+    .qr svg{display:block;width:210px;height:210px}
+    .center{text-align:center}
+    .pill{display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:14px;padding:7px 14px;border-radius:999px}
+    .pill.ok{background:#0f2415;color:var(--good);border:1px solid #1d4427}
+    .pill.no{background:#2d1416;color:var(--bad);border:1px solid #5a2226}
+    .muted{color:var(--muted)}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+    th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+    td.r,th.r{text-align:right}
+    .stat{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+    .stat .box{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px}
+    .stat .box .n{font-size:24px;font-weight:800}
+    .stat .box .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+    footer{color:var(--muted);font-size:12px;text-align:center;margin-top:30px}
+    .hr{height:1px;background:var(--line);margin:18px 0;border:0}
+    select{width:100%;padding:12px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:15px}
+    .bar{height:10px;background:var(--panel2);border-radius:6px;overflow:hidden;margin-top:4px}
+    .bar > span{display:block;height:100%;background:var(--accent)}
+    .score{font-size:48px;font-weight:800;line-height:1}
+    .band{display:inline-block;font-weight:700;font-size:13px;padding:4px 12px;border-radius:999px;border:1px solid var(--line)}
+    .band.Strong{color:var(--good);border-color:#1d4427;background:#0f2415}
+    .band.Good{color:#58a6ff;border-color:#1f3a5f;background:#0d1d2e}
+    .band.Building{color:var(--gold);border-color:#5a4a1a;background:#211c0d}
+    .band.New{color:var(--muted)}
+    .trend{display:flex;align-items:flex-end;gap:6px;height:120px;margin-top:8px}
+    .trend .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+    .trend .col .b{width:100%;background:var(--accent);border-radius:4px 4px 0 0;min-height:3px}
+    .trend .col small{color:var(--muted);font-size:9px;writing-mode:vertical-rl;transform:rotate(180deg)}
+    @media print{
+      body{background:#fff;color:#000}
+      nav,footer,.noprint{display:none !important}
+      .card{border-color:#ccc;background:#fff;break-inside:avoid}
+      a{color:#000;text-decoration:none}
+      .brand{color:#000 !important}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a href="{{ url_for('index') }}" class="brand" style="color:var(--text)">
+        <span class="dot"></span>
+        <span>Risiti
+          <small>verifiable receipts · Avalanche</small>
+        </span>
+      </a>
+      <nav>
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('vendors') }}">Vendors</a>
+        <a href="{{ url_for('verify_home') }}">Verify</a>
+      </nav>
+    </header>
+
+    {% block body %}{% endblock %}
+
+    <footer>
+      Built for the Avalanche Student Hackathon · Tanzania edition ·
+      <span class="mode {{ mode }}">{{ mode }} mode</span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Vendors — Risiti{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Vendors</h1>
+  <p class="lead">Each vendor builds a verifiable sales history — the basis of a credit profile.</p>
+  {% if vendors %}
+  <table>
+    <thead><tr><th>Vendor</th><th class="r">Sales</th><th class="r">Total TZS</th><th class="r">Score</th></tr></thead>
+    <tbody>
+      {% for v in vendors %}
+      <tr>
+        <td><a href="{{ url_for('vendor_report', vendor_name=v.name) }}">{{ v.name }}</a><br>
+          <span class="muted" style="font-size:12px">last: {{ v.last }}</span></td>
+        <td class="r">{{ v.count }}</td>
+        <td class="r">{{ '{:,}'.format(v.total) }}</td>
+        <td class="r"><b>{{ v.score }}</b> <span class="band {{ v.band }}">{{ v.band }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="center muted">No vendors yet. <a href="{{ url_for('index') }}">Create the first sale →</a></p>
+  {% endif %}
+</div>
+{% endblock %}

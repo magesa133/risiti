@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Pay {{ charge['id'] }} — Risiti{% endblock %}
+{% block body %}
+<div class="card center">
+  <p class="sub">{{ charge['vendor_name'] }}</p>
+  <div class="big">{{ '{:,}'.format(charge['amount_tzs']) }} TZS</div>
+  <p class="sub">&asymp; {{ amount_usdc }} USDC · {{ charge['item'] }}</p>
+
+  <div class="qr">{{ qr_svg | safe }}</div>
+  <p class="sub">Scan to open this charge · <span class="mono">{{ charge['id'] }}</span></p>
+
+  {% if charge['status'] == 'paid' %}
+    <div class="pill ok" style="margin-top:10px">&#10003; Already paid</div>
+
+  {% elif mode == 'live' and not charge['vendor_address'] %}
+    <div class="err" style="margin-top:14px">This charge has no vendor wallet address, so it can't accept a real payment.</div>
+
+  {% else %}
+    <button class="btn ghost" id="checkBtn" onclick="checkWallet()">1 · Check wallet connection</button>
+    <div id="walletInfo" style="display:none;text-align:left;margin-top:12px"></div>
+
+    {% if mode == 'live' %}
+      <button class="btn" id="payBtn" onclick="payLive()">2 · Pay {{ amount_usdc }} USDC with Core</button>
+      <p class="sub" style="margin-top:8px">Sends real USDC on Avalanche Fuji. Works with Core (recommended) or MetaMask.</p>
+    {% else %}
+      <button class="btn" id="payBtn" onclick="payDemoCore()">2 · Pay with Core (demo)</button>
+      <p class="sub" style="margin-top:8px">Demo mode — connects your <b>Core</b> wallet and signs to authorize, but
+        moves <b>no real money</b> (no test AVAX/USDC needed).</p>
+      <a href="#" onclick="payDemoSimulate();return false;" class="sub" style="display:inline-block;margin-top:6px">
+        or simulate without a wallet →</a>
+    {% endif %}
+    <p class="sub" id="status" style="margin-top:12px"></p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>The x402 flow</h2>
+  {% if mode == 'live' %}
+  <p class="lead">Paying sends <b>real USDC</b> to the vendor on Avalanche Fuji from your
+    Core wallet. The server then verifies that transfer on-chain before issuing the receipt.</p>
+  <div class="row"><span class="k">Pay to</span><span class="v mono">{{ charge['vendor_address'] }}</span></div>
+  <div class="row"><span class="k">Token</span><span class="v mono">USDC · {{ usdc_address[:10] }}…</span></div>
+  <div class="row"><span class="k">Amount</span><span class="v">{{ amount_usdc }} USDC</span></div>
+  <div class="row"><span class="k">Network</span><span class="v">Avalanche Fuji ({{ chain_id }})</span></div>
+  {% else %}
+  <p class="lead">In demo mode the page still talks to your <b>Core</b> wallet — it connects and
+    asks you to <b>sign</b> a receipt authorization (free, no gas) — then runs the real x402
+    handshake against this server. No real money moves.</p>
+  <div class="row"><span class="k">1 · Connect</span><span class="v">Core wallet (window.avalanche)</span></div>
+  <div class="row"><span class="k">2 · Sign</span><span class="v">authorize the receipt in Core</span></div>
+  <div class="row"><span class="k">3 · x402</span><span class="v">POST X-PAYMENT &rarr; receipt minted</span></div>
+  {% endif %}
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js"></script>
+<script>
+const PAY_URL     = "{{ url_for('api_pay', charge_id=charge['id']) }}";
+const VENDOR      = "{{ charge['vendor_address'] or '' }}";
+const USDC        = "{{ usdc_address }}";
+const AMOUNT      = "{{ amount_units }}";        // atomic USDC units (6dp), exact
+const CHAIN_ID    = {{ chain_id }};
+const CHAIN_HEX   = "0x" + ({{ chain_id }}).toString(16);
+const LIVE        = {{ 'true' if mode == 'live' else 'false' }};
+const CHARGE_ID   = "{{ charge['id'] }}";
+const ITEM        = {{ charge['item'] | tojson }};
+const VENDOR_NAME = {{ charge['vendor_name'] | tojson }};
+const HUMAN       = "{{ amount_usdc }}";
+
+const ERC20_ABI = [
+  "function transfer(address to, uint256 amount) returns (bool)",
+  "function balanceOf(address) view returns (uint256)"
+];
+
+const FUJI_PARAMS = {
+  chainId: CHAIN_HEX,
+  chainName: "Avalanche Fuji C-Chain",
+  nativeCurrency: { name: "Avalanche", symbol: "AVAX", decimals: 18 },
+  rpcUrls: ["{{ rpc_url }}"],
+  blockExplorerUrls: ["https://testnet.snowtrace.io"]
+};
+
+// Prefer Core (Avalanche's own wallet) when present, then any EIP-1193 wallet.
+function injectedWallet(){ return window.avalanche || window.ethereum; }
+function setStatus(t){ const s=document.getElementById('status'); if(s) s.textContent=t; }
+function row(ok, label, value){
+  const mark = ok ? "<span style='color:var(--good)'>&#10003;</span>"
+                  : "<span style='color:var(--bad)'>&#10007;</span>";
+  return "<div class='row'><span class='k'>" + mark + " " + label +
+         "</span><span class='v mono'>" + value + "</span></div>";
+}
+
+async function ensureFuji(provider){
+  const net = await provider.getNetwork();
+  if (Number(net.chainId) === CHAIN_ID) return;
+  const eth = injectedWallet();
+  try {
+    await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CHAIN_HEX }] });
+  } catch (e) {
+    if (e.code === 4902) {                       // chain not added yet
+      await eth.request({ method: 'wallet_addEthereumChain', params: [FUJI_PARAMS] });
+    } else { throw e; }
+  }
+}
+
+async function checkWallet(){
+  const info = document.getElementById('walletInfo');
+  info.style.display = "block";
+  info.innerHTML = "<p class='sub'>Checking…</p>";
+  try {
+    const eth = injectedWallet();
+    if (!eth) { info.innerHTML = row(false, "Wallet", "none found — install Core (core.app)"); return; }
+    const walletName = window.avalanche ? "Core" : "MetaMask / other";
+
+    const provider = new ethers.BrowserProvider(eth);
+    await provider.send("eth_requestAccounts", []);   // triggers Core's connect prompt
+    try { await ensureFuji(provider); } catch (e) { if (LIVE) throw e; }  // network optional in demo
+
+    const signer = await provider.getSigner();
+    const addr = await signer.getAddress();
+    const net = await provider.getNetwork();
+    const onFuji = Number(net.chainId) === CHAIN_ID;
+
+    let html = "";
+    html += row(true, "Wallet", walletName + " connected");
+    html += row(true, "Address", addr.slice(0,8) + "…" + addr.slice(-6));
+
+    if (LIVE) {
+      const avax = Number(ethers.formatEther(await provider.getBalance(addr)));
+      const usdc = new ethers.Contract(USDC, ERC20_ABI, provider);
+      const usdcBal = Number(ethers.formatUnits(await usdc.balanceOf(addr), 6));
+      const need = Number(ethers.formatUnits(BigInt(AMOUNT), 6));
+      html += row(onFuji, "Network", onFuji ? "Avalanche Fuji ✓" : "switch to Fuji");
+      html += row(avax > 0, "AVAX (gas)", avax.toFixed(4));
+      html += row(usdcBal >= need, "USDC", usdcBal.toFixed(2) + " / need " + need.toFixed(2));
+      const ready = onFuji && avax > 0 && usdcBal >= need;
+      html += "<p class='sub' style='margin-top:8px'>" +
+              (ready ? "Ready to pay ✓ — press button 2." :
+                       "Fix the ✗ rows (testnet AVAX + USDC) then check again.") + "</p>";
+    } else {
+      html += row(true, "Network", onFuji ? "Avalanche Fuji ✓" : (net.name || ("chain " + net.chainId)));
+      html += "<p class='sub' style='margin-top:8px'>Wallet talks to the app ✓ — press button 2 to sign & pay (demo).</p>";
+    }
+    info.innerHTML = html;
+  } catch (e) {
+    info.innerHTML = row(false, "Connection", (e.shortMessage || e.message || e));
+  }
+}
+
+async function submitPayment(xpayment){
+  const r = await fetch(PAY_URL, { method: 'POST', headers: { 'X-PAYMENT': xpayment } });
+  const out = await r.json();
+  if (!r.ok) throw new Error(out.error || ("HTTP " + r.status));
+  setStatus("Done ✓ Redirecting to receipt…");
+  window.location = "/r/" + out.receipt_id;
+}
+
+// --- LIVE: real USDC transfer on Fuji ---------------------------------------
+async function payLive(){
+  const btn = document.getElementById('payBtn'); btn.disabled = true;
+  try {
+    const eth = injectedWallet();
+    if (!eth) throw new Error("No wallet found. Install Core (core.app) or MetaMask, then reload.");
+    setStatus("Connecting wallet…");
+    const provider = new ethers.BrowserProvider(eth);
+    await provider.send("eth_requestAccounts", []);
+    await ensureFuji(provider);
+    const signer = await provider.getSigner();
+    const usdc = new ethers.Contract(USDC, ERC20_ABI, signer);
+    try {
+      const bal = await usdc.balanceOf(await signer.getAddress());
+      if (bal < BigInt(AMOUNT)) throw new Error("Not enough test USDC. Get some at faucet.circle.com (Avalanche Fuji).");
+    } catch (e) { if (String(e.message).includes("Not enough")) throw e; }
+    setStatus("Confirm the USDC transfer in Core…");
+    const tx = await usdc.transfer(VENDOR, BigInt(AMOUNT));
+    setStatus("Payment sent (" + tx.hash.slice(0,12) + "…). Waiting for confirmation…");
+    await tx.wait();
+    setStatus("Verifying payment on-chain…");
+    await submitPayment(btoa(JSON.stringify({
+      x402Version: 1, scheme: "exact", network: "avalanche-fuji",
+      txHash: tx.hash, asset: USDC, amount: AMOUNT
+    })));
+  } catch (e) {
+    setStatus("Payment failed: " + (e.shortMessage || e.message || e));
+    btn.disabled = false;
+  }
+}
+
+// --- DEMO: connect Core + sign authorization (no money moves) ---------------
+async function payDemoCore(){
+  const btn = document.getElementById('payBtn'); btn.disabled = true;
+  try {
+    const eth = injectedWallet();
+    if (!eth) throw new Error("No Core wallet found. Use “simulate without a wallet” below, or install Core.");
+    setStatus("Connecting Core…");
+    const provider = new ethers.BrowserProvider(eth);
+    await provider.send("eth_requestAccounts", []);
+    try { await ensureFuji(provider); } catch (e) { /* network optional in demo */ }
+    const signer = await provider.getSigner();
+    const addr = await signer.getAddress();
+
+    const message =
+      "Risiti receipt authorization\n" +
+      "Charge: " + CHARGE_ID + "\n" +
+      "Item: " + ITEM + "\n" +
+      "Amount: " + HUMAN + " USDC\n" +
+      "Vendor: " + VENDOR_NAME + "\n" +
+      "(demo — no funds moved)";
+    setStatus("Sign in Core to authorize the receipt…");
+    const signature = await signer.signMessage(message);   // free, no gas
+
+    setStatus("Authorized ✓ Minting receipt…");
+    await submitPayment(btoa(JSON.stringify({
+      x402Version: 1, scheme: "exact", network: "avalanche-fuji",
+      payer: addr, signature: signature, demo: true
+    })));
+  } catch (e) {
+    setStatus("Could not authorize: " + (e.shortMessage || e.message || e));
+    btn.disabled = false;
+  }
+}
+
+// --- DEMO fallback: pure x402 handshake, no wallet --------------------------
+async function payDemoSimulate(){
+  const btn = document.getElementById('payBtn'); if (btn) btn.disabled = true;
+  try {
+    setStatus("Requesting payment terms…");
+    const r1 = await fetch(PAY_URL, { method: 'POST' });
+    if (r1.status !== 402) throw new Error("expected 402, got " + r1.status);
+    const accept = (await r1.json()).accepts[0];
+    setStatus("402 received · " + accept.humanAmount + " " + accept.assetSymbol + " — settling…");
+    await submitPayment(btoa(JSON.stringify({
+      x402Version: 1, scheme: accept.scheme, network: accept.network,
+      payer: "demo-wallet-" + Math.random().toString(16).slice(2, 8),
+      amount: accept.maxAmountRequired, asset: accept.asset
+    })));
+  } catch (e) {
+    setStatus("Payment failed: " + e.message);
+    if (btn) btn.disabled = false;
+  }
+}
+</script>
+{% endblock %}

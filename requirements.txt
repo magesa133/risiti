@@ -1,0 +1,5 @@
+Flask>=3.0
+qrcode>=7.4
+# Only needed for X402_MODE=live (real Avalanche Fuji writes):
+web3>=6.15
+requests>=2.31

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Verify — Risiti{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Verify a receipt</h1>
+  <p class="lead">Enter a receipt ID. We recompute its fingerprint from the stored
+    facts and compare — if anything was altered, it won't match.</p>
+  <form method="get" action="{{ url_for('verify_home') }}">
+    <label for="id">Receipt ID</label>
+    <input type="text" id="id" name="id" placeholder="RST-XXXXXX"
+           value="{{ result.receipt['id'] if result and result.get('receipt') else (result.id if result else '') }}">
+    <button class="btn" type="submit">Verify &rarr;</button>
+  </form>
+</div>
+
+{% if result %}
+  {% if not result.found %}
+    <div class="card center">
+      <div class="pill no">&#10007; Not found</div>
+      <p class="sub" style="margin-top:12px">No receipt with ID
+        <span class="mono">{{ result.id }}</span>.</p>
+    </div>
+  {% elif result.valid %}
+    <div class="card center">
+      <div class="pill ok">&#10003; Authentic — fingerprint matches</div>
+      <p class="sub" style="margin-top:10px">This receipt has not been altered.</p>
+    </div>
+    {% set r = result.receipt %}
+    <div class="card">
+      <div class="row"><span class="k">Vendor</span><span class="v">{{ r['vendor_name'] }}</span></div>
+      <div class="row"><span class="k">Item</span><span class="v">{{ r['item'] }}</span></div>
+      <div class="row"><span class="k">Amount</span><span class="v">{{ '{:,}'.format(r['amount_tzs']) }} TZS · {{ r['amount_usdc'] }} USDC</span></div>
+      <div class="row"><span class="k">Paid by</span><span class="v mono">{{ r['payer_ref'] }}</span></div>
+      <div class="row"><span class="k">Paid at</span><span class="v">{{ r['paid_at'] }}</span></div>
+      <hr class="hr">
+      <label style="margin-top:0">Stored fingerprint</label>
+      <div class="mono">{{ r['fingerprint'] }}</div>
+      <label>Recomputed now</label>
+      <div class="mono">{{ result.recomputed }}</div>
+      {% if result.payment_url %}
+        <label>USDC payment</label>
+        <a href="{{ result.payment_url }}" target="_blank" rel="noopener">View payment on Snowtrace &rarr;</a>
+      {% endif %}
+      {% if result.anchor_url and result.anchor_url != result.payment_url %}
+        <label>Fingerprint anchor</label>
+        <a href="{{ result.anchor_url }}" target="_blank" rel="noopener">View anchor on Snowtrace &rarr;</a>
+      {% endif %}
+      {% if result.onchain and result.onchain.configured %}
+        <hr class="hr">
+        {% if result.onchain.anchored %}
+          <p><span class="pill ok">&#10003; Independently confirmed on Avalanche</span></p>
+          <p class="muted" style="font-size:13px">This fingerprint is anchored in the on-chain ReceiptRegistry —
+            verified by reading Avalanche directly, not just this server's database.</p>
+        {% else %}
+          <p><span class="pill no">&#10007; Not found in the on-chain registry</span></p>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="card center">
+      <div class="pill no">&#10007; Tampered — fingerprint mismatch</div>
+      <p class="sub" style="margin-top:12px">The stored record does not match its fingerprint.</p>
+    </div>
+    <div class="card">
+      <label style="margin-top:0">Stored fingerprint</label>
+      <div class="mono">{{ result.receipt['fingerprint'] }}</div>
+      <label>Recomputed now</label>
+      <div class="mono">{{ result.recomputed }}</div>
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Risiti{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Sales record</h1>
+  <p class="lead">Every verified sale, building a real history — the seed of a credit profile.</p>
+  <div class="stat">
+    <div class="box"><div class="n">{{ count }}</div><div class="l">Receipts</div></div>
+    <div class="box"><div class="n">{{ '{:,}'.format(total) }}</div><div class="l">Total TZS</div></div>
+    <div class="box"><div class="n">{{ total_usdc }}</div><div class="l">USDC settled</div></div>
+  </div>
+</div>
+
+<div class="card">
+  {% if receipts %}
+  <table>
+    <thead>
+      <tr><th>Receipt</th><th>Item</th><th class="r">TZS</th><th>When</th></tr>
+    </thead>
+    <tbody>
+      {% for r in receipts %}
+      <tr>
+        <td><a class="mono" href="{{ url_for('show_receipt', receipt_id=r['id']) }}">{{ r['id'] }}</a></td>
+        <td>{{ r['item'] }}<br><a class="muted" style="font-size:12px" href="{{ url_for('vendor_report', vendor_name=r['vendor_name']) }}">{{ r['vendor_name'] }}</a></td>
+        <td class="r">{{ '{:,}'.format(r['amount_tzs']) }}</td>
+        <td class="muted" style="font-size:12px">{{ r['paid_at'] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="center muted">No receipts yet. <a href="{{ url_for('index') }}">Create your first sale &rarr;</a></p>
+  {% endif %}
+</div>
+{% endblock %}

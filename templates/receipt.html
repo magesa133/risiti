@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Receipt {{ r['id'] }} — Risiti{% endblock %}
+{% block body %}
+<div class="card center">
+  <div class="pill ok">&#10003; Receipt issued</div>
+  <div class="big" style="margin-top:12px">{{ '{:,}'.format(r['amount_tzs']) }} TZS</div>
+  <p class="sub">{{ r['amount_usdc'] }} USDC · {{ r['item'] }}</p>
+  <p class="sub">{{ r['vendor_name'] }}</p>
+</div>
+
+<div class="card">
+  <h2>Receipt details</h2>
+  <div class="row"><span class="k">Receipt ID</span><span class="v mono">{{ r['id'] }}</span></div>
+  <div class="row"><span class="k">Charge ID</span><span class="v mono">{{ r['charge_id'] }}</span></div>
+  <div class="row"><span class="k">Vendor</span>
+    <span class="v"><a href="{{ url_for('vendor_report', vendor_name=r['vendor_name']) }}">{{ r['vendor_name'] }} →</a></span></div>
+  <div class="row"><span class="k">Paid via</span><span class="v">USDC · Avalanche</span></div>
+  <div class="row"><span class="k">Paid by</span><span class="v mono">{{ r['payer_ref'] }}</span></div>
+  <div class="row"><span class="k">Paid at</span><span class="v">{{ r['paid_at'] }}</span></div>
+  <div class="row"><span class="k">Network</span><span class="v">{{ r['network'] }}</span></div>
+
+  {% if r['payment_tx'] %}
+  <div class="row"><span class="k">USDC payment</span>
+    <span class="v">{% if payment_url %}<a href="{{ payment_url }}" target="_blank" rel="noopener">{{ r['payment_tx'][:14] }}… ↗</a>{% else %}<span class="mono">{{ r['payment_tx'] }}</span>{% endif %}</span></div>
+  {% endif %}
+
+  <hr class="hr">
+  <label style="margin-top:0">Fingerprint (SHA-256)</label>
+  <div class="mono">{{ r['fingerprint'] }}</div>
+
+  <label>On-chain anchor</label>
+  <div class="mono">{{ r['anchor_ref'] }}</div>
+  {% if anchor_url %}
+    <a href="{{ anchor_url }}" target="_blank" rel="noopener">View transaction on Snowtrace &rarr;</a>
+  {% elif payment_url %}
+    <p class="muted" style="font-size:13px;margin:6px 0 0">
+      Anchored by the real USDC payment transaction above. Set a ReceiptRegistry
+      contract to also write the fingerprint itself on-chain.</p>
+  {% else %}
+    <p class="muted" style="font-size:13px;margin:6px 0 0">
+      Demo anchor (local). Run in <b>live</b> mode to settle on Avalanche Fuji.</p>
+  {% endif %}
+
+  {% if onchain and onchain.configured %}
+    {% if onchain.anchored %}
+      <p style="margin:10px 0 0"><span class="pill ok">&#10003; Confirmed in ReceiptRegistry on Avalanche</span></p>
+    {% else %}
+      <p class="muted" style="font-size:13px;margin:10px 0 0">Not yet confirmed in the registry.</p>
+    {% endif %}
+  {% endif %}
+</div>
+
+<div class="card center">
+  <h2>Share for verification</h2>
+  <div class="qr">{{ qr_svg | safe }}</div>
+  <p class="sub">Anyone can scan to verify this receipt</p>
+  <a class="btn ghost" href="{{ url_for('verify_receipt', receipt_id=r['id']) }}">Verify this receipt &rarr;</a>
+</div>
+{% endblock %}

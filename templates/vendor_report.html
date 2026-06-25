@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ vendor }} — credit report — Risiti{% endblock %}
+{% block body %}
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+    <div>
+      <h1 style="margin-bottom:2px">{{ vendor }}</h1>
+      <p class="sub" style="margin:0">Verifiable credit report · Risiti on Avalanche</p>
+    </div>
+    <button class="btn ghost noprint" style="width:auto;margin:0;padding:10px 16px" onclick="window.print()">Print / Save PDF</button>
+  </div>
+
+  {% if profile.count == 0 %}
+    <p class="center muted" style="margin-top:20px">No verified sales yet for this vendor.</p>
+  {% else %}
+  <div class="hr"></div>
+  <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+    <div style="text-align:center">
+      <div class="score">{{ profile.score }}</div>
+      <div class="sub">credit score / 100</div>
+      <div style="margin-top:6px"><span class="band {{ profile.band }}">{{ profile.band }}</span></div>
+    </div>
+    <div style="flex:1;min-width:220px">
+      <div class="sub">Sales volume</div>
+      <div class="bar"><span style="width:{{ profile.parts.volume }}%"></span></div>
+      <div class="sub" style="margin-top:8px">Frequency</div>
+      <div class="bar"><span style="width:{{ profile.parts.frequency }}%"></span></div>
+      <div class="sub" style="margin-top:8px">Consistency</div>
+      <div class="bar"><span style="width:{{ profile.parts.consistency }}%"></span></div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% if profile.count > 0 %}
+<div class="card">
+  <div class="stat">
+    <div class="box"><div class="n">{{ profile.count }}</div><div class="l">Verified sales</div></div>
+    <div class="box"><div class="n">{{ '{:,}'.format(profile.total) }}</div><div class="l">Total TZS</div></div>
+    <div class="box"><div class="n">{{ profile.total_usdc }}</div><div class="l">USDC</div></div>
+    <div class="box"><div class="n">{{ '{:,}'.format(profile.avg) }}</div><div class="l">Avg sale TZS</div></div>
+  </div>
+  <div class="row"><span class="k">Active days</span><span class="v">{{ profile.active_days }}</span></div>
+  <div class="row"><span class="k">First sale</span><span class="v">{{ profile.first }}</span></div>
+  <div class="row"><span class="k">Latest sale</span><span class="v">{{ profile.last }}</span></div>
+</div>
+
+{% if trend %}
+<div class="card">
+  <h2>Daily sales (recent)</h2>
+  <div class="trend">
+    {% for d in trend %}
+    <div class="col" title="{{ d.day }}: {{ '{:,}'.format(d.total) }} TZS">
+      <div class="b" style="height:{{ d.pct }}%"></div>
+      <small>{{ d.day[5:] }}</small>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Verified transactions</h2>
+  <table>
+    <thead><tr><th>Receipt</th><th>Item</th><th class="r">TZS</th><th class="r">USDC</th><th>When</th></tr></thead>
+    <tbody>
+      {% for r in receipts %}
+      <tr>
+        <td><a class="mono" href="{{ url_for('verify_receipt', receipt_id=r['id']) }}">{{ r['id'] }}</a></td>
+        <td>{{ r['item'] }}</td>
+        <td class="r">{{ '{:,}'.format(r['amount_tzs']) }}</td>
+        <td class="r">{{ r['amount_usdc'] }}</td>
+        <td class="muted" style="font-size:12px">{{ r['paid_at'] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="sub" style="margin-top:12px">Every row links to an independent verification. Each receipt's
+    fingerprint is anchored on Avalanche, so this record cannot be forged or altered.</p>
+</div>
+
+<div class="card center">
+  <h2>Share this report</h2>
+  <div class="qr">{{ qr_svg | safe }}</div>
+  <p class="sub">A lender or SACCO can scan to open and independently verify this history.</p>
+</div>
+{% endif %}
+{% endblock %}
