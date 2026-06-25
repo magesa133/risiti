@@ -1,5 +1,5 @@
 """
-generate_deck.py — build the Risiti pitch deck as a .pptx.
+generate_deck.py — build the Risiti pitch deck as a polished .pptx.
 
     pip install python-pptx
     python generate_deck.py        ->  Risiti-Pitch.pptx
@@ -8,23 +8,22 @@ Edit TEAM / CONTRACT / DEMO_LINK below, then re-run to regenerate.
 """
 
 from pptx import Presentation
-from pptx.util import Inches, Pt, Emu
+from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+from pptx.enum.shapes import MSO_SHAPE
 
 # --- fill these in -----------------------------------------------------------
-TEAM = "<your names here>"
+TEAM = "Team Risiti"
 CONTRACT = "<ADD_YOUR_CONTRACT_ADDRESS>"
 REPO = "https://github.com/magesa133/risiti"
 DEMO_LINK = "<add demo video link>"
 
 # --- theme -------------------------------------------------------------------
 BG     = RGBColor(0x0D, 0x11, 0x17)   # dark navy
-PANEL  = RGBColor(0x16, 0x1B, 0x22)
-TEXT   = RGBColor(0xE6, 0xED, 0xF3)   # near-white
+TEXT   = RGBColor(0xF0, 0xF4, 0xF8)   # near-white
 MUTED  = RGBColor(0x9A, 0xA7, 0xB4)
 ACCENT = RGBColor(0xE8, 0x41, 0x42)   # Avalanche red
-GOOD   = RGBColor(0x3F, 0xB9, 0x50)
 
 prs = Presentation()
 prs.slide_width = Inches(13.333)
@@ -33,17 +32,11 @@ BLANK = prs.slide_layouts[6]
 SW, SH = prs.slide_width, prs.slide_height
 
 
-def _fill(shape, color):
-    shape.fill.solid()
-    shape.fill.fore_color.rgb = color
-    shape.line.fill.background()
-
-
-def bg(slide, color=BG):
-    r = slide.shapes.add_shape(1, 0, 0, SW, SH)
-    _fill(r, color)
-    slide.shapes._spTree.remove(r._element)
-    slide.shapes._spTree.insert(2, r._element)
+def background(slide, color=BG):
+    """Set the slide background via native fill (robust in PowerPoint)."""
+    fill = slide.background.fill
+    fill.solid()
+    fill.fore_color.rgb = color
 
 
 def textbox(slide, left, top, width, height, anchor=MSO_ANCHOR.TOP):
@@ -54,55 +47,58 @@ def textbox(slide, left, top, width, height, anchor=MSO_ANCHOR.TOP):
     return tf
 
 
-def set_run(run, text, size, color, bold=False, italic=False, font="Segoe UI"):
-    run.text = text
-    run.font.size = Pt(size)
-    run.font.color.rgb = color
-    run.font.bold = bold
-    run.font.italic = italic
-    run.font.name = font
+def run(p, text, size, color, bold=False, italic=False):
+    r = p.add_run()
+    r.text = text
+    r.font.size = Pt(size)
+    r.font.color.rgb = color
+    r.font.bold = bold
+    r.font.italic = italic
+    r.font.name = "Segoe UI"
+    return r
+
+
+def rect(slide, left, top, width, height, color):
+    shp = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, left, top, width, height)
+    shp.fill.solid()
+    shp.fill.fore_color.rgb = color
+    shp.line.fill.background()
+    shp.shadow.inherit = False
+    return shp
 
 
 def footer(slide, n):
-    tf = textbox(slide, Inches(0.6), Inches(7.0), Inches(12.1), Inches(0.4))
-    p = tf.paragraphs[0]
-    set_run(p.add_run(), "Risiti · Avalanche Student Hackathon — Tanzania", 10, MUTED)
-    p2 = tf.add_paragraph()
-    # slide number on the right via a second box
-    nb = textbox(slide, Inches(12.4), Inches(7.0), Inches(0.6), Inches(0.4))
-    pr = nb.paragraphs[0]
-    pr.alignment = PP_ALIGN.RIGHT
-    set_run(pr.add_run(), str(n), 10, MUTED)
-
-
-def accent_bar(slide, top=Inches(1.35)):
-    bar = slide.shapes.add_shape(1, Inches(0.6), top, Inches(0.9), Inches(0.09))
-    _fill(bar, ACCENT)
+    tf = textbox(slide, Inches(0.6), Inches(7.02), Inches(11.0), Inches(0.4))
+    run(tf.paragraphs[0], "Risiti · Avalanche Student Hackathon — Tanzania", 10, MUTED)
+    nb = textbox(slide, Inches(12.3), Inches(7.02), Inches(0.7), Inches(0.4))
+    nb.paragraphs[0].alignment = PP_ALIGN.RIGHT
+    run(nb.paragraphs[0], str(n), 10, MUTED)
 
 
 def content_slide(n, title, bullets, notes=""):
-    """bullets: list of (text, level) or plain strings (level 0)."""
+    """bullets: list of plain strings (top level) or (text, 1) for sub-bullets."""
     s = prs.slides.add_slide(BLANK)
-    bg(s)
-    # title
-    tf = textbox(s, Inches(0.6), Inches(0.5), Inches(12.1), Inches(0.9))
-    set_run(tf.paragraphs[0].add_run(), title, 32, TEXT, bold=True)
-    accent_bar(s)
-    # body
-    body = textbox(s, Inches(0.7), Inches(1.7), Inches(11.9), Inches(5.0))
+    background(s)
+    rect(s, 0, 0, Inches(0.18), SH, ACCENT)            # left accent strip
+
+    tf = textbox(s, Inches(0.6), Inches(0.55), Inches(12.1), Inches(0.9))
+    run(tf.paragraphs[0], title, 32, TEXT, bold=True)
+    rect(s, Inches(0.62), Inches(1.45), Inches(1.0), Inches(0.06), ACCENT)  # underline
+
+    body = textbox(s, Inches(0.7), Inches(1.95), Inches(11.9), Inches(4.8))
     first = True
     for b in bullets:
         text, level = (b if isinstance(b, tuple) else (b, 0))
         p = body.paragraphs[0] if first else body.add_paragraph()
         first = False
-        p.level = level
-        p.space_after = Pt(10)
-        bullet = "•   " if level == 0 else "–   "
-        run = p.add_run()
-        set_run(run, bullet + text, 20 if level == 0 else 17,
-                TEXT if level == 0 else MUTED, bold=False)
+        p.space_after = Pt(12)
         if level == 0:
-            run.font.color.rgb = TEXT
+            run(p, "•  ", 20, ACCENT, bold=True)
+            run(p, text, 20, TEXT)
+        else:
+            p.level = 1
+            run(p, "–  ", 17, MUTED)
+            run(p, text, 17, MUTED)
     footer(s, n)
     if notes:
         s.notes_slide.notes_text_frame.text = notes
@@ -111,26 +107,30 @@ def content_slide(n, title, bullets, notes=""):
 
 def title_slide():
     s = prs.slides.add_slide(BLANK)
-    bg(s)
-    # red dot
-    dot = s.shapes.add_shape(9, Inches(0.6), Inches(2.5), Inches(0.32), Inches(0.32))
-    _fill(dot, ACCENT)
-    tf = textbox(s, Inches(1.1), Inches(2.2), Inches(11.5), Inches(2.0))
-    set_run(tf.paragraphs[0].add_run(), "Risiti", 60, TEXT, bold=True)
+    background(s)
+    rect(s, 0, 0, Inches(0.18), SH, ACCENT)
+
+    # brand row
+    dot = s.shapes.add_shape(MSO_SHAPE.OVAL, Inches(0.7), Inches(2.35), Inches(0.34), Inches(0.34))
+    dot.fill.solid(); dot.fill.fore_color.rgb = ACCENT; dot.line.fill.background()
+    dot.shadow.inherit = False
+
+    tf = textbox(s, Inches(1.2), Inches(2.0), Inches(11.4), Inches(2.2))
+    run(tf.paragraphs[0], "Risiti", 60, TEXT, bold=True)
     p = tf.add_paragraph()
-    set_run(p.add_run(),
-            "Verifiable receipts for every sale — settled in USDC on Avalanche.", 24, MUTED)
-    # meta
-    meta = textbox(s, Inches(1.1), Inches(4.7), Inches(11.5), Inches(2.0))
-    for label, val, col in [
-        ("Track", "Financial Inclusion & Payments", TEXT),
-        ("Network", "Avalanche Fuji (C-Chain) · Core wallet", TEXT),
-        ("Team", TEAM, TEXT),
-    ]:
-        p = meta.add_paragraph() if meta.paragraphs[0].runs else meta.paragraphs[0]
-        r1 = p.add_run(); set_run(r1, label + ":  ", 16, ACCENT, bold=True)
-        r2 = p.add_run(); set_run(r2, val, 16, col)
-        p.space_after = Pt(6)
+    run(p, "Verifiable receipts for every sale — settled in USDC on Avalanche.", 23, MUTED)
+
+    meta = textbox(s, Inches(1.2), Inches(4.6), Inches(11.4), Inches(2.0))
+    for i, (label, val) in enumerate([
+        ("Track", "Financial Inclusion & Payments"),
+        ("Network", "Avalanche Fuji (C-Chain) · Core wallet"),
+        ("Team", TEAM),
+    ]):
+        p = meta.paragraphs[0] if i == 0 else meta.add_paragraph()
+        p.space_after = Pt(8)
+        run(p, label + ":   ", 16, ACCENT, bold=True)
+        run(p, val, 16, TEXT)
+
     s.notes_slide.notes_text_frame.text = (
         "Risiti means 'receipt' in Swahili. We give every small vendor a receipt "
         "the bank will believe.")
@@ -207,5 +207,12 @@ content_slide(10, "Risiti: every sale becomes proof.", [
     ("Demo: " + DEMO_LINK, 1),
 ], "Thank you — Risiti: verifiable receipts, real credit.")
 
-prs.save("Risiti-Pitch.pptx")
-print("Saved Risiti-Pitch.pptx  (%d slides)" % len(prs.slides._sldIdLst))
+out = "Risiti-Pitch.pptx"
+try:
+    prs.save(out)
+except PermissionError:
+    out = "Risiti-Pitch-new.pptx"
+    prs.save(out)
+    print("NOTE: 'Risiti-Pitch.pptx' is open in PowerPoint (locked). Saved to '%s'." % out)
+    print("      Close PowerPoint and re-run to overwrite the original.")
+print("Saved %s  (%d slides)" % (out, len(prs.slides._sldIdLst)))
